@@ -1,0 +1,36 @@
+{
+ "generated": "2026-12-16",
+ "archive": true,
+ "n_respondents": 736,
+ "n_ballots_ranked": 732,
+ "n_duplicate_rank_ballots": 65,
+ "poll": {
+  "name": "2024 GOP Presidential Candidate Poll",
+  "n": 736,
+  "min_date": "2023-08-17",
+  "max_date": "2023-09-18",
+  "form_url": "https://www.jotform.com/232286349081156"
+ },
+ "gop_candidates": [
+  "Donald Trump",
+  "Ron DeSantis",
+  "Nikki Haley",
+  "Vivek Ramaswamy",
+  "Chris Christie",
+  "Glenn Youngkin",
+  "Tim Scott",
+  "Mike Pence",
+  "Doug Burgum"
+ ],
+ "first_choice_marks": {
+  "Donald Trump": 203,
+  "Ron DeSantis": 161,
+  "Nikki Haley": 104,
+  "Vivek Ramaswamy": 89,
+  "Chris Christie": 58,
+  "Glenn Youngkin": 47,
+  "Tim Scott": 38,
+  "Mike Pence": 31,
+  "Doug Burgum": 26
+ }
+}
