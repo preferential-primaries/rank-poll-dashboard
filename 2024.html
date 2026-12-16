@@ -141,8 +141,13 @@
       <div class="seg" id="irvSeg" role="group" aria-label="Instant runoff view">
         <button data-view="table" class="on">Table</button><button data-view="sankey">Sankey</button>
       </div>
+      <div class="row">
+        <button id="irvCopyLink" type="button">Copy link to this view</button>
+        <button id="irvPng" type="button" disabled>Download Sankey PNG</button>
+        <span class="note" id="irvShareMsg" aria-live="polite"></span>
+      </div>
       <div id="irvOut"></div>
-      <p class="note">Ballots are counted from the ranked GOP lists in view. Each round, the candidate with the fewest votes is eliminated and their ballots transfer to the next ranked choice still standing. A candidate wins with strictly more than 50% of active (non-exhausted) ballots. The 2024 form's ranking matrix let respondents give the same rank to more than one candidate (65 ballots did); a ballot tied at its top remaining rank splits its vote equally among the tied candidates, so round totals can be fractional. Ties for elimination are broken by fewest first-round votes, then fewest first-choice marks, then alphabetically.</p>
+      <p class="note">Ballots are counted from the ranked GOP lists in view. Each round, the candidate with the fewest votes is eliminated and their ballots transfer to the next ranked choice still standing. A candidate wins with strictly more than 50% of active (non-exhausted) ballots. The 2024 form's ranking matrix let respondents give the same rank to more than one candidate (65 ballots did); a ballot tied at its top remaining rank splits its vote equally among the tied candidates, so round totals can be fractional. Ties for elimination are broken by fewest first-round votes, then fewest first-choice marks, then alphabetically. If the final round is tied, the winner banner above says so and names the tie-break winner; the tied finalists' totals stay as counted.</p>
     </div>
 
     <div class="panel" id="panel-candidate">
@@ -388,7 +393,7 @@ function runIRV(idx){
   const alive=new Set(ballots.flatMap(b=>b.map(x=>x[1])));
   const rounds=[]; const dists=[];
   let winner=null, firstRound=null;
-  while(alive.size>1){
+  while(alive.size>1||(alive.size===1&&rounds.length===0)){ // 2nd clause: a view ranking one candidate still gets its round
     const tally=new Map([...alive].map(c=>[c,0]));
     let active=0, exhausted=0;
     const dist=[];
@@ -508,6 +513,154 @@ function renderSankey(rounds, flows, winner){
     });
   return wrap;
 }
+const PAGE_TITLE="2024 GOP Presidential Candidate Poll (archive)";
+
+// ---- Final-tie disclosure + shareable views (added Dec 16, 2026) ----
+let lastIRV=null;
+function finalTieInfo(rounds, winner){
+  if(!rounds.length||winner==null) return null;
+  const last=rounds[rounds.length-1];
+  const vals=[...last.tally.values()];
+  if(vals.length<2) return null;
+  const top=Math.max(...vals);
+  if(top>last.active/2) return null;
+  const tied=[...last.tally.entries()].filter(([,v])=>Math.abs(v-top)<1e-9).map(([c])=>c);
+  if(tied.length<2||!tied.includes(winner)) return null;
+  return {tied, elim:tied.filter(c=>c!==winner), votes:top, active:last.active};
+}
+function tieReason(rounds, elimC, winC){
+  const r1=rounds[0].tally;
+  if((r1.get(elimC)||0)<(r1.get(winC)||0)) return "fewest first-round votes";
+  return "the tie-break rule below (first-round votes, then first-choice marks, then alphabetical)";
+}
+const URL_TABS=["overview","crosstab","irv","candidate","methods"];
+function stateToParams(s){
+  const p=new URLSearchParams();
+  if(s.tab&&s.tab!=="overview") p.set("tab",s.tab);
+  if(s.poll) p.set("poll",s.poll);
+  if(s.from) p.set("from",s.from);
+  if(s.to) p.set("to",s.to);
+  if(s.state) p.set("state",s.state);
+  if(s.gender) p.set("gender",s.gender);
+  if(s.age) p.set("age",s.age);
+  if(s.irv&&s.irv!=="table") p.set("irv",s.irv);
+  if(s.field) p.set("field","1");
+  return p;
+}
+function paramsToState(search){
+  const p=new URLSearchParams(search||"");
+  const s={};
+  const tab=p.get("tab"); if(URL_TABS.includes(tab)) s.tab=tab;
+  for(const k of ["poll","from","to","state","gender","age"]){ const v=p.get(k); if(v) s[k]=v; }
+  const irv=p.get("irv"); if(irv==="sankey"||irv==="table") s.irv=irv;
+  if(p.get("field")==="1") s.field=true;
+  return s;
+}
+function currentTab(){ const b=document.querySelector(".tabs button.active"); return b?b.dataset.tab:"overview"; }
+function activateTab(tab){
+  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x.dataset.tab===tab));
+  document.querySelectorAll(".panel").forEach(x=>x.classList.toggle("active",x.id==="panel-"+tab));
+}
+function readState(){
+  return {tab:currentTab(), poll:$("fPoll")?$("fPoll").value:"", from:$("fFrom").value, to:$("fTo").value,
+          state:$("fState").value, gender:$("fGender").value, age:$("fAge").value, irv:irvView,
+          field:$("irvField")?$("irvField").checked:false};
+}
+function syncURL(){
+  try{ const q=stateToParams(readState()).toString();
+       history.replaceState(null,"",location.pathname+(q?"?"+q:"")); }catch(e){}
+}
+function setSelect(id,val){ const el=$(id); if(!el||val==null) return;
+  if([...el.options].some(o=>o.value===val)) el.value=val; }
+function applyURLState(){
+  const s=paramsToState(location.search);
+  setSelect("fPoll",s.poll); setSelect("fState",s.state); setSelect("fGender",s.gender); setSelect("fAge",s.age);
+  if(s.from&&/^\d{4}-\d{2}-\d{2}$/.test(s.from)) $("fFrom").value=s.from;
+  if(s.to&&/^\d{4}-\d{2}-\d{2}$/.test(s.to)) $("fTo").value=s.to;
+  if(s.irv){ irvView=s.irv;
+    document.querySelectorAll("#irvSeg button").forEach(x=>x.classList.toggle("on",x.dataset.view===irvView)); }
+  if(s.field&&$("irvField")) $("irvField").checked=true;
+  if(s.tab) activateTab(s.tab);
+  updateShareButtons();
+}
+function updateShareButtons(){ const b=$("irvPng"); if(b) b.disabled=irvView!=="sankey"; }
+function viewSummary(){
+  const parts=[];
+  if($("fPoll")&&$("fPoll").value) parts.push((typeof POLL_LABEL!=="undefined"&&POLL_LABEL[$("fPoll").value])||$("fPoll").value);
+  if($("fState").value) parts.push($("fState").value);
+  if($("fGender").value) parts.push($("fGender").value);
+  if($("fAge").value) parts.push("age "+$("fAge").value);
+  if($("fFrom").value||$("fTo").value) parts.push(($("fFrom").value||"…")+" to "+($("fTo").value||"…"));
+  if($("irvField")&&$("irvField").checked) parts.push("current field only");
+  return parts.length?parts.join(" · "):"all respondents";
+}
+function pngFilename(){
+  const st=$("fState").value?("-"+$("fState").value.replace(/[^A-Za-z0-9]+/g,"")):"-all";
+  return "irv-sankey-2024"+st+".png";
+}
+function copyViewLink(){
+  syncURL();
+  const msg=$("irvShareMsg"); const url=location.href;
+  const done=()=>{ if(msg){ msg.textContent="Link copied — it opens this exact view.";
+    setTimeout(()=>{msg.textContent="";},4000);} };
+  if(navigator.clipboard&&navigator.clipboard.writeText)
+    navigator.clipboard.writeText(url).then(done).catch(()=>window.prompt("Copy this link:",url));
+  else window.prompt("Copy this link:",url);
+}
+function downloadSankeyPNG(){
+  const svg=document.querySelector("#irvOut .sankeywrap svg");
+  const msg=$("irvShareMsg");
+  if(!svg){ if(msg) msg.textContent="Switch to the Sankey view first."; return; }
+  const W=+svg.getAttribute("width"), H=+svg.getAttribute("height");
+  const fv=v=>(typeof fmtV==="function"?fmtV(v):fmt(v));
+  let sub2="";
+  if(lastIRV&&lastIRV.winner!=null){
+    const last=lastIRV.rounds[lastIRV.rounds.length-1];
+    const top2=[...last.tally.entries()].sort((a,b)=>b[1]-a[1]).slice(0,2);
+    if(lastIRV.tie) sub2="Final round tied "+fv(lastIRV.tie.votes)+"–"+fv(lastIRV.tie.votes)+"; ★ "+G.candidates[lastIRV.winner]+" wins the tie-break ("+lastIRV.tie.elim.map(c=>G.candidates[c]).join(", ")+" eliminated: "+tieReason(lastIRV.rounds,lastIRV.tie.elim[0],lastIRV.winner)+")";
+    else if(lastIRV.rounds.length<2) sub2="Winner: "+G.candidates[lastIRV.winner]+" — majority in round 1 ("+fv(top2[0][1])+" of "+fmt(last.active)+" active ballots)";
+    else if(top2.length===2) sub2="Winner: "+G.candidates[lastIRV.winner]+" — final round "+fv(top2[0][1])+"–"+fv(top2[1][1])+" over "+G.candidates[top2[0][0]===lastIRV.winner?top2[1][0]:top2[0][0]];
+    else sub2="Winner: "+G.candidates[lastIRV.winner];
+  }
+  const titleH=sub2?86:64, footH=34, NS="http://www.w3.org/2000/svg";
+  const clone=svg.cloneNode(true);
+  clone.setAttribute("xmlns",NS);
+  clone.setAttribute("width",W); clone.setAttribute("height",H+titleH+footH);
+  clone.setAttribute("viewBox","0 0 "+W+" "+(H+titleH+footH));
+  const style=document.createElementNS(NS,"style");
+  style.textContent="text{font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;fill:#1a1a1a;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}text.roundhead{font-weight:700;fill:#022553;stroke:none}text.title{font-size:17px;font-weight:700;fill:#022553;stroke:none}text.sub{font-size:12px;fill:#5a5a5a;stroke:none}text.win{font-size:12.5px;font-weight:700;fill:#022553;stroke:none}";
+  clone.insertBefore(style,clone.firstChild);
+  const bg=document.createElementNS(NS,"rect");
+  bg.setAttribute("x",0); bg.setAttribute("y",0); bg.setAttribute("width",W);
+  bg.setAttribute("height",H+titleH+footH); bg.setAttribute("fill","#ffffff");
+  clone.insertBefore(bg,style.nextSibling);
+  const g=document.createElementNS(NS,"g"); g.setAttribute("transform","translate(0,"+titleH+")");
+  [...clone.childNodes].forEach(n=>{ if(n!==style&&n!==bg) g.appendChild(n); });
+  clone.appendChild(g);
+  const mkText=(x,y,cls,text)=>{ const t=document.createElementNS(NS,"text");
+    t.setAttribute("x",x); t.setAttribute("y",y); t.setAttribute("class",cls); t.textContent=text; clone.appendChild(t); };
+  mkText(8,24,"title",PAGE_TITLE+" — instant runoff (Sankey)");
+  mkText(8,44,"sub",viewSummary()+" · "+($("fN")?$("fN").textContent:"")+" respondents in view · opt-in sample, not scientific — see Data & methods");
+  if(sub2) mkText(8,66,"win",sub2);
+  mkText(8,H+titleH+22,"sub","Source: "+location.origin+location.pathname+" · "+new Date().toISOString().slice(0,10));
+  const xml=new XMLSerializer().serializeToString(clone);
+  const url=URL.createObjectURL(new Blob([xml],{type:"image/svg+xml;charset=utf-8"}));
+  const img=new Image();
+  img.onload=()=>{
+    const scale=2, canvas=document.createElement("canvas");
+    canvas.width=W*scale; canvas.height=(H+titleH+footH)*scale;
+    const ctx=canvas.getContext("2d"); ctx.fillStyle="#fff"; ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    URL.revokeObjectURL(url);
+    canvas.toBlob(b=>{ const a=document.createElement("a"); a.href=URL.createObjectURL(b);
+      a.download=pngFilename(); a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+      if(msg) msg.textContent="PNG downloaded."; },"image/png");
+  };
+  img.onerror=()=>{ URL.revokeObjectURL(url);
+    if(msg) msg.textContent="PNG export failed in this browser — a screenshot works as a fallback."; };
+  img.src=url;
+}
+
 function renderIRV(idx){
   const {rounds, winner, ballots, flows}=runIRV(idx);
   if(!rounds.length){
@@ -515,7 +668,13 @@ function renderIRV(idx){
   }
   const cands=[...new Set(rounds.flatMap(r=>[...r.tally.keys()]))];
   let html="";
-  if(winner!=null) html+=`<div class="winner"><b>Winner: ${G.candidates[winner]}</b> — ${fmt(ballots)} ballots in view.</div>`;
+  const tie=finalTieInfo(rounds,winner);
+  lastIRV={rounds,winner,ballots,tie};
+  if(winner!=null){
+    html+=`<div class="winner"><b>Winner: ${G.candidates[winner]}</b> — ${fmt(ballots)} ballots in view.`;
+    if(tie) html+=` <b>Final round tied ${fmtV(tie.votes)}–${fmtV(tie.votes)}</b> between ${tie.tied.map(c=>G.candidates[c]).join(" and ")}; ${tie.elim.map(c=>G.candidates[c]).join(", ")} is eliminated by the tie-break (${tieReason(rounds,tie.elim[0],winner)}), leaving ${G.candidates[winner]} as winner.`;
+    html+="</div>";
+  }
   else html+=`<div class="winner">No winner — ${fmt(ballots)} ballots in view.</div>`;
   if(irvView==="sankey"){
     $("irvOut").innerHTML=html;
@@ -524,6 +683,7 @@ function renderIRV(idx){
     cap.textContent=rounds.length<2
       ? "Majority in round 1 — no transfers to show. Narrow the filters to see a multi-round count."
       : "Each column is a round. Flows show where ballots move as candidates are eliminated; gray flows are exhausted ballots with no ranked choice still standing. Ballots tied at their top remaining rank split across flows, so flow widths can be fractional. Hover a flow or bar for exact counts.";
+    if(tie) cap.textContent+=" The final round is tied; the ★ marks the tie-break winner named above.";
     $("irvOut").appendChild(cap);
     return;
   }
@@ -607,6 +767,7 @@ function renderAll(){
   for(const fn of [renderOverview,renderCrosstab,renderIRV,renderCandidate]){
     try{ fn(idx); }catch(e){ console.error("render failed:",fn.name,e); }
   }
+  syncURL();
 }
 function fillSelect(el, values, labelFn, includeAll){
   const all=(includeAll===false)?"":'<option value="">'+(el.dataset.all||"All")+"</option>";
@@ -647,7 +808,7 @@ async function init(){
   document.querySelectorAll("#irvSeg button").forEach(b=>b.addEventListener("click",()=>{
     irvView=b.dataset.view;
     document.querySelectorAll("#irvSeg button").forEach(x=>x.classList.toggle("on",x===b));
-    renderIRV(filteredIdx());
+    updateShareButtons(); renderIRV(filteredIdx()); syncURL();
   }));
   $("cdSel").addEventListener("change",()=>renderCandidate(filteredIdx()));
   $("fReset").addEventListener("click",()=>{
@@ -655,11 +816,12 @@ async function init(){
     $("fFrom").value=""; $("fTo").value=""; renderAll();
   });
   document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{
-    document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("active"));
-    document.querySelectorAll(".panel").forEach(x=>x.classList.remove("active"));
-    b.classList.add("active"); $("panel-"+b.dataset.tab).classList.add("active");
+    activateTab(b.dataset.tab); syncURL();
   }));
+  $("irvCopyLink").addEventListener("click",copyViewLink);
+  $("irvPng").addEventListener("click",downloadSankeyPNG);
   renderMethods();
+  applyURLState();
   $("loading").style.display="none";
   $("app").style.display="block";
   renderAll();

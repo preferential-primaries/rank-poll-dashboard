@@ -10,7 +10,8 @@ presidential nomination (and related contests), built from JotForm exports.
 - `index.html` — the dashboard (static page; no build step). The Instant
   runoff tab offers a Table / Sankey view toggle: the Sankey diagram shows
   ballot flows between rounds as candidates are eliminated (same toggle on
-  the 2024 archive page)
+  the 2024 archive page). If a filtered view's final round is tied, the
+  winner banner discloses the tie and the tie-break winner
 - `data/` — the unified dataset
   - `respondents.json` — one record per respondent (1,439 as of Nov 20, 2026),
     including each respondent's top-3 candidates and worded ideology label
@@ -48,6 +49,16 @@ cycle") and its results are never merged into the 2028-cycle data.
 Headline 2024 results: Trump leads first choice (203 marks, 27.7% of ranked
 ballots); DeSantis leads top-3 (391) and wins the instant runoff (307.0 vs
 Trump 241.0 in the final round).
+
+## Sharing a view
+
+The address bar tracks the current view — tab, filters, and the Instant
+runoff Table/Sankey choice — as URL parameters (e.g.
+`?tab=irv&state=VA&irv=sankey`), so a copied link opens the same view.
+The Instant runoff tab's "Copy link to this view" button copies that link,
+and "Download Sankey PNG" saves the current Sankey diagram as a PNG with
+its title, filters, and sample caveat attached, ready for slides or email.
+Both work on the 2028 dashboard and the 2024 archive page.
 
 ## Polls included
 
