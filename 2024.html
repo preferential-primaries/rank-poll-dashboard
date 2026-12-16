@@ -208,7 +208,7 @@ function stackedChart(id, labels, datasets){
     data:{labels, datasets},
     options:{indexAxis:"y", responsive:true, maintainAspectRatio:false,
       plugins:{legend:{position:"bottom", labels:{boxWidth:12, font:{size:11}}},
-        tooltip:{callbacks:{label:c=>" "+c.dataset.label+": "+c.parsed.x.toFixed(1)+"% ("+fmt(c.raw.n)+")"}}},
+        tooltip:{callbacks:{label:c=>" "+c.dataset.label+": "+c.parsed.x.toFixed(1)+"% ("+fmt(c.dataset.counts[c.dataIndex])+")"}}},
       scales:{x:{stacked:true, max:100, ticks:{callback:v=>v+"%"}}, y:{stacked:true, ticks:{autoSkip:false}}}}});
 }
 
@@ -253,10 +253,11 @@ function renderOverview(idx){
     tip:c=>{ const s=gopStats[c.dataIndex]; return " "+fmt(s.count)+" ("+pct(s.count,rIdx.length)+" of "+fmt(rIdx.length)+" ranked ballots)"; }});
   const bands=["Liberal (1–2)","Moderate (3–5)","Conservative (6–7)","Not answered"];
   const bandMembers=bands.map(b=>rIdx.filter(i=>ideoBand(R[i])===b));
-  const datasets=G.candidates.map((name,ci)=>({
-    label:name, backgroundColor:PALETTE[ci%PALETTE.length],
-    data:bandMembers.map(m=>{ const v=marks(m,name,"first"); return {x:m.length?+(100*v/m.length).toFixed(1):0, n:v}; })
-  }));
+  const datasets=G.candidates.map((name,ci)=>{
+    const counts=bandMembers.map(m=>marks(m,name,"first"));
+    return { label:name, backgroundColor:PALETTE[ci%PALETTE.length], counts,
+      data:bandMembers.map((m,i)=>m.length?+(100*counts[i]/m.length).toFixed(1):0) };
+  });
   stackedChart("chIdeoCand", bands.map((b,i)=>b+" ("+fmt(bandMembers[i].length)+")"), datasets);
   const ideo=[1,2,3,4,5,6,7].map(v=>idx.filter(i=>R[i].ideology_1_7===v).length);
   const ideoBlank=idx.filter(i=>R[i].ideology_1_7==null).length;
