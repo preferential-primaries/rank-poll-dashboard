@@ -458,9 +458,43 @@ function runIRV(idx, fieldOnly){
   if(!winner && alive.size===1) winner=[...alive][0];
   return {rounds, winner, ballots:ballots.length, flows:computeFlows(dists)};
 }
-function renderSankey(rounds, flows, winner){
+function renderSingleRound(rounds, winner){
+  // Round-1 majority: no transfers exist, and d3-sankey cannot size
+  // link-less nodes — draw the single column as proportional bars.
   const wrap=document.createElement("div"); wrap.className="sankeywrap";
-  if(!window.d3 || !d3.sankey){
+  const rd=rounds[0];
+  const rows=[...rd.tally.entries()].filter(([,v])=>v>1e-9).sort((a,b)=>b[1]-a[1]);
+  if(rd.exhausted>0) rows.push([-1,rd.exhausted]);
+  const total=rd.active+rd.exhausted;
+  const W=920, H=Math.max(340, rows.length*46), top=28, pad=12;
+  const ky=(H-top-8-pad*(rows.length-1))/total;
+  const svg=d3.select(wrap).append("svg").attr("width",W).attr("height",H)
+    .attr("viewBox",`0 0 ${W} ${H}`).attr("role","img")
+    .attr("aria-label","Round 1 vote totals; majority reached, no transfers");
+  svg.append("text").attr("class","roundhead").attr("x",8).attr("y",16).text("Round 1");
+  let y=top;
+  for(const [c,v] of rows){
+    const h=Math.max(2,v*ky);
+    const g=svg.append("g");
+    g.append("rect").attr("x",8).attr("y",y).attr("width",13).attr("height",h)
+      .attr("fill",c===-1?"#98a2ad":PALETTE[c%PALETTE.length]).attr("fill-opacity",0.92)
+      .append("title").text(`${c===-1?"Exhausted":G.candidates[c]} — Round 1: ${fmt(v)} ballots${c===-1?"":` (${pct(v,rd.active)} of active)`}`);
+    g.append("text").attr("x",26).attr("y",y+h/2).attr("dy","0.35em")
+      .attr("font-weight",c===winner?"700":null)
+      .text(`${c===-1?"Exhausted":G.candidates[c]} ${fmt(v)}${c===winner?" ★":""}`);
+    y+=h+pad;
+  }
+  return wrap;
+}
+function renderSankey(rounds, flows, winner){
+  if(!window.d3){
+    const wrap=document.createElement("div"); wrap.className="sankeywrap";
+    wrap.innerHTML="<p class='note' style='padding:8px'>The Sankey diagram library could not be loaded. The Table view still works.</p>";
+    return wrap;
+  }
+  if(rounds.length<2) return renderSingleRound(rounds, winner);
+  const wrap=document.createElement("div"); wrap.className="sankeywrap";
+  if(!d3.sankey){
     wrap.innerHTML="<p class='note' style='padding:8px'>The Sankey diagram library could not be loaded. The Table view still works.</p>";
     return wrap;
   }
