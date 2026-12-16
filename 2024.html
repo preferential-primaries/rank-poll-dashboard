@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>2024 GOP Presidential Candidate Poll — Archive</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-sankey@0.12.3/dist/d3-sankey.min.js"></script>
 <style>
   :root { --navy:#022553; --navy2:#265289; --crimson:#9A1220; --ink:#1a1a1a; --mut:#5a5a5a;
           --line:#ddd; --bg:#f7f7f5; --card:#fff; --sel:#eaf0fa; }
@@ -56,6 +58,9 @@
   .seg { display:inline-flex; border:1px solid var(--navy2); border-radius:5px; overflow:hidden; margin-bottom:10px; }
   .seg button { border:none; border-radius:0; padding:6px 14px; }
   .seg button.on { background:var(--navy); color:#fff; }
+  .sankeywrap { overflow-x:auto; border:1px solid var(--line); border-radius:8px; background:#fff; padding:4px 2px; }
+  .sankeywrap text { font-size:11px; fill:var(--ink); paint-order:stroke; stroke:#fff; stroke-width:3px; stroke-linejoin:round; }
+  .sankeywrap text.roundhead { font-weight:700; fill:var(--navy); stroke:none; }
   .row { display:flex; gap:14px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px; }
   .row label { font-size:12px; color:var(--mut); display:block; margin-bottom:3px; }
   .row select { font-size:14px; padding:6px 8px; border:1px solid #bbb; border-radius:5px; }
@@ -133,6 +138,9 @@
 
     <div class="panel" id="panel-irv">
       <h2>Instant-runoff tabulation (GOP nomination)</h2>
+      <div class="seg" id="irvSeg" role="group" aria-label="Instant runoff view">
+        <button data-view="table" class="on">Table</button><button data-view="sankey">Sankey</button>
+      </div>
       <div id="irvOut"></div>
       <p class="note">Ballots are counted from the ranked GOP lists in view. Each round, the candidate with the fewest votes is eliminated and their ballots transfer to the next ranked choice still standing. A candidate wins with strictly more than 50% of active (non-exhausted) ballots. The 2024 form's ranking matrix let respondents give the same rank to more than one candidate (65 ballots did); a ballot tied at its top remaining rank splits its vote equally among the tied candidates, so round totals can be fractional. Ties for elimination are broken by fewest first-round votes, then fewest first-choice marks, then alphabetically.</p>
     </div>
@@ -343,6 +351,27 @@ function renderCrosstab(idx){
     tip:c=>{ const t=totals[c.dataIndex]; return " "+fmt(t.v)+" ("+pct(t.v,rIdx.length)+" of "+fmt(rIdx.length)+" ranked ballots)"; }});
 }
 
+let irvView="table";
+function computeFlows(dists){
+  // dists[r][b] = Map(candIdx|-1 -> mass) for ballot b in round r.
+  // Flow from round r to r+1: each ballot's mass moves from its round-r
+  // holder(s) to its round-(r+1) holder(s), split proportionally.
+  const flows=[];
+  for(let r=0;r+1<dists.length;r++){
+    const m=new Map();
+    dists[r].forEach((dFrom,bi)=>{
+      const dTo=dists[r+1][bi];
+      for(const [fc,fm] of dFrom) for(const [tc,tm] of dTo){
+        const k=fc+"|"+tc; m.set(k,(m.get(k)||0)+fm*tm);
+      }
+    });
+    for(const [k,v] of m) if(v>1e-9){
+      const [f,t]=k.split("|").map(Number);
+      flows.push({r,from:f,to:t,value:v});
+    }
+  }
+  return flows;
+}
 function runIRV(idx){
   // Ballot = list of [rank, candIdx]. A ballot counts for its lowest-ranked
   // still-active candidate(s); ties at that rank split the vote equally.
@@ -357,21 +386,25 @@ function runIRV(idx){
     b.filter(x=>x[0]===minR).forEach(x=>firstMarks.set(x[1],(firstMarks.get(x[1])||0)+1));
   });
   const alive=new Set(ballots.flatMap(b=>b.map(x=>x[1])));
-  const rounds=[];
+  const rounds=[]; const dists=[];
   let winner=null, firstRound=null;
   while(alive.size>1){
     const tally=new Map([...alive].map(c=>[c,0]));
     let active=0, exhausted=0;
+    const dist=[];
     for(const b of ballots){
       const aliveEntries=b.filter(x=>alive.has(x[1]));
-      if(!aliveEntries.length){ exhausted++; continue; }
+      if(!aliveEntries.length){ exhausted++; dist.push(new Map([[-1,1]])); continue; }
       const minR=Math.min(...aliveEntries.map(x=>x[0]));
       const tied=aliveEntries.filter(x=>x[0]===minR);
-      tied.forEach(x=>tally.set(x[1],tally.get(x[1])+1/tied.length));
+      const d=new Map();
+      tied.forEach(x=>{ tally.set(x[1],tally.get(x[1])+1/tied.length); d.set(x[1],1/tied.length); });
+      dist.push(d);
       active++;
     }
     const sorted=[...tally.entries()].sort((a,b)=>b[1]-a[1]);
     rounds.push({tally:new Map(sorted), active, exhausted});
+    dists.push(dist);
     if(!firstRound) firstRound=new Map(sorted);
     if(sorted[0][1]>active/2){ winner=sorted[0][0]; break; }
     const elim=[...tally.entries()].sort((a,b)=>
@@ -381,10 +414,68 @@ function runIRV(idx){
     alive.delete(elim);
   }
   if(!winner && alive.size===1) winner=[...alive][0];
-  return {rounds, winner, ballots:ballots.length};
+  return {rounds, winner, ballots:ballots.length, flows:computeFlows(dists)};
+}
+function renderSankey(rounds, flows, winner){
+  const wrap=document.createElement("div"); wrap.className="sankeywrap";
+  if(!window.d3 || !d3.sankey){
+    wrap.innerHTML="<p class='note' style='padding:8px'>The Sankey diagram library could not be loaded. The Table view still works.</p>";
+    return wrap;
+  }
+  const name=c=>c===-1?"Exhausted":G.candidates[c];
+  const color=c=>c===-1?"#98a2ad":PALETTE[c%PALETTE.length];
+  const nodeIndex=new Map(); const nodes=[];
+  const nodeId=(r,c)=>{ const k=r+":"+c;
+    if(!nodeIndex.has(k)){ nodeIndex.set(k,nodes.length); nodes.push({r,c}); }
+    return nodeIndex.get(k); };
+  rounds.forEach((rd,r)=>{
+    for(const [c,v] of rd.tally) if(v>1e-9) nodeId(r,c);
+    if(rd.exhausted>0) nodeId(r,-1);
+  });
+  const links=flows
+    .filter(f=>nodeIndex.has(f.r+":"+f.from)&&nodeIndex.has((f.r+1)+":"+f.to))
+    .map(f=>({source:nodeIndex.get(f.r+":"+f.from), target:nodeIndex.get((f.r+1)+":"+f.to), value:f.value}));
+  const firstTally=rounds[0].tally;
+  const sortKey=n=>n.c===-1?-1e9:(firstTally.get(n.c)||0);
+  const maxNodes=Math.max(...rounds.map(rd=>[...rd.tally.values()].filter(v=>v>1e-9).length+(rd.exhausted>0?1:0)));
+  const W=Math.max(920, rounds.length*150), H=Math.max(340, maxNodes*46);
+  const sankey=d3.sankey().nodeWidth(13).nodePadding(12).nodeAlign(d3.sankeyLeft)
+    .nodeSort((a,b)=>sortKey(b)-sortKey(a))
+    .extent([[8,28],[W-200,H-8]]);
+  const graph=sankey({nodes:nodes.map(d=>({...d})), links:links.map(d=>({...d}))});
+  const svg=d3.select(wrap).append("svg")
+    .attr("width",W).attr("height",H).attr("viewBox",`0 0 ${W} ${H}`)
+    .attr("role","img").attr("aria-label","Sankey diagram of instant-runoff vote transfers by round");
+  const colX={};
+  graph.nodes.forEach(n=>{ colX[n.r]=n.x0; });
+  svg.append("g").selectAll("text").data(rounds.map((_,r)=>r)).join("text")
+    .attr("class","roundhead").attr("x",r=>colX[r]).attr("y",16)
+    .text(r=>"Round "+(r+1));
+  svg.append("g").attr("fill","none").selectAll("path").data(graph.links).join("path")
+    .attr("d",d3.sankeyLinkHorizontal())
+    .attr("stroke",d=>color(d.source.c)).attr("stroke-opacity",0.42)
+    .attr("stroke-width",d=>Math.max(1,d.width))
+    .append("title").text(d=>`${name(d.source.c)} → ${name(d.target.c)}: ${fmtV(d.value)} ballots`);
+  const node=svg.append("g").selectAll("g").data(graph.nodes).join("g");
+  node.append("rect")
+    .attr("x",d=>d.x0).attr("y",d=>d.y0)
+    .attr("width",d=>d.x1-d.x0).attr("height",d=>Math.max(1,d.y1-d.y0))
+    .attr("fill",d=>color(d.c)).attr("fill-opacity",0.92)
+    .append("title").text(d=>{
+      const rd=rounds[d.r]; const v=d.c===-1?rd.exhausted:rd.tally.get(d.c);
+      return `${name(d.c)} — Round ${d.r+1}: ${fmtV(v)} ballots${d.c===-1?"":` (${pct(v,rd.active)} of active)`}`;
+    });
+  node.append("text")
+    .attr("x",d=>d.x1+5).attr("y",d=>(d.y0+d.y1)/2).attr("dy","0.35em")
+    .attr("font-weight",d=>(d.c===winner&&d.r===rounds.length-1)?"700":null)
+    .text(d=>{
+      const rd=rounds[d.r]; const v=d.c===-1?rd.exhausted:rd.tally.get(d.c);
+      return `${name(d.c)} ${fmtV(v)}${d.c===winner&&d.r===rounds.length-1?" ★":""}`;
+    });
+  return wrap;
 }
 function renderIRV(idx){
-  const {rounds, winner, ballots}=runIRV(idx);
+  const {rounds, winner, ballots, flows}=runIRV(idx);
   if(!rounds.length){
     $("irvOut").innerHTML="<p>No ranked GOP ballots in the current view.</p>"; return;
   }
@@ -392,6 +483,16 @@ function renderIRV(idx){
   let html="";
   if(winner!=null) html+=`<div class="winner"><b>Winner: ${G.candidates[winner]}</b> — ${fmt(ballots)} ballots in view.</div>`;
   else html+=`<div class="winner">No winner — ${fmt(ballots)} ballots in view.</div>`;
+  if(irvView==="sankey"){
+    $("irvOut").innerHTML=html;
+    $("irvOut").appendChild(renderSankey(rounds, flows, winner));
+    const cap=document.createElement("p"); cap.className="note";
+    cap.textContent=rounds.length<2
+      ? "Majority in round 1 — no transfers to show. Narrow the filters to see a multi-round count."
+      : "Each column is a round. Flows show where ballots move as candidates are eliminated; gray flows are exhausted ballots with no ranked choice still standing. Ballots tied at their top remaining rank split across flows, so flow widths can be fractional. Hover a flow or bar for exact counts.";
+    $("irvOut").appendChild(cap);
+    return;
+  }
   html+="<table><tr><th>Candidate</th>"+rounds.map((_,i)=>"<th>Round "+(i+1)+"</th>").join("")+"</tr>";
   const elimOrder=[];
   rounds.forEach((r,ri)=>{
@@ -508,6 +609,11 @@ async function init(){
     ovMode=b.dataset.m;
     document.querySelectorAll("#ovSeg button").forEach(x=>x.classList.toggle("on",x===b));
     renderOverview(filteredIdx());
+  }));
+  document.querySelectorAll("#irvSeg button").forEach(b=>b.addEventListener("click",()=>{
+    irvView=b.dataset.view;
+    document.querySelectorAll("#irvSeg button").forEach(x=>x.classList.toggle("on",x===b));
+    renderIRV(filteredIdx());
   }));
   $("cdSel").addEventListener("change",()=>renderCandidate(filteredIdx()));
   $("fReset").addEventListener("click",()=>{

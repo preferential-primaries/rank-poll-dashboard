@@ -7,7 +7,10 @@ presidential nomination (and related contests), built from JotForm exports.
 
 ## What's here
 
-- `index.html` — the dashboard (static page; no build step)
+- `index.html` — the dashboard (static page; no build step). The Instant
+  runoff tab offers a Table / Sankey view toggle: the Sankey diagram shows
+  ballot flows between rounds as candidates are eliminated (same toggle on
+  the 2024 archive page)
 - `data/` — the unified dataset
   - `respondents.json` — one record per respondent (1,439 as of Nov 20, 2026),
     including each respondent's top-3 candidates and worded ideology label
