@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2024 GOP Presidential Candidate Poll — Archive</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root { --navy:#022553; --navy2:#265289; --crimson:#9A1220; --ink:#1a1a1a; --mut:#5a5a5a;
+          --line:#ddd; --bg:#f7f7f5; --card:#fff; --sel:#eaf0fa; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+         color:var(--ink); background:var(--bg); line-height:1.45; }
+  header { background:var(--navy); color:#fff; padding:22px 20px 16px; }
+  header h1 { margin:0 0 4px; font-size:26px; }
+  header p { margin:0; opacity:.85; font-size:14px; }
+  .headflex { display:flex; justify-content:space-between; align-items:flex-start; gap:14px; flex-wrap:wrap; }
+  .cyclebtn { display:inline-block; border:1px solid rgba(255,255,255,.7); color:#fff; text-decoration:none;
+              font-size:13px; padding:6px 14px; border-radius:16px; white-space:nowrap; margin-top:4px; }
+  .cyclebtn:hover { background:rgba(255,255,255,.15); }
+  .wrap { max-width:1100px; margin:0 auto; padding:0 16px 40px; }
+  .filters { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px;
+             margin:16px 0; display:flex; flex-wrap:wrap; gap:10px 18px; align-items:flex-end; }
+  .filters label { font-size:12px; color:var(--mut); display:block; margin-bottom:3px; }
+  .filters select, .filters input { font-size:14px; padding:6px 8px; border:1px solid #bbb; border-radius:5px; background:#fff; }
+  .filters .n { margin-left:auto; font-size:15px; font-weight:600; color:var(--navy); }
+  .filters .n small { font-weight:400; color:var(--mut); }
+  button { font-size:14px; padding:7px 12px; border-radius:5px; border:1px solid var(--navy2);
+           background:#fff; color:var(--navy); cursor:pointer; }
+  button:hover { background:var(--sel); }
+  .tabs { display:flex; gap:6px; margin:18px 0 0; flex-wrap:wrap; }
+  .tabs button { border:1px solid var(--line); border-bottom:none; border-radius:8px 8px 0 0;
+                 background:#eee; color:var(--ink); padding:9px 16px; }
+  .tabs button.active { background:var(--card); font-weight:600; color:var(--navy); }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:0 8px 8px 8px; padding:18px; display:none; }
+  .panel.active { display:block; }
+  .cards { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:18px; }
+  .card { flex:1 1 140px; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
+  .card .v { font-size:26px; font-weight:700; color:var(--navy); }
+  .card .l { font-size:12px; color:var(--mut); text-transform:uppercase; letter-spacing:.04em; }
+  h2 { font-size:19px; margin:22px 0 8px; color:var(--navy); }
+  h2:first-child { margin-top:0; }
+  h3 { font-size:15px; margin:16px 0 6px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  @media (max-width:760px){ .grid2{ grid-template-columns:1fr; } }
+  .chartbox { position:relative; height:300px; }
+  .chartbox.tall { height:380px; }
+  table { border-collapse:collapse; width:100%; font-size:13.5px; margin:8px 0; }
+  th, td { border:1px solid var(--line); padding:6px 8px; text-align:right; }
+  th:first-child, td:first-child { text-align:left; }
+  th { background:var(--bg); font-weight:600; }
+  tr.total td { font-weight:700; background:var(--bg); }
+  .note { font-size:13px; color:var(--mut); }
+  .winner { background:#eef6ee; border:1px solid #b9d9b9; border-radius:8px; padding:12px 16px; margin:10px 0; }
+  .winner b { color:#1d5c1d; }
+  .seg { display:inline-flex; border:1px solid var(--navy2); border-radius:5px; overflow:hidden; margin-bottom:10px; }
+  .seg button { border:none; border-radius:0; padding:6px 14px; }
+  .seg button.on { background:var(--navy); color:#fff; }
+  .row { display:flex; gap:14px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px; }
+  .row label { font-size:12px; color:var(--mut); display:block; margin-bottom:3px; }
+  .row select { font-size:14px; padding:6px 8px; border:1px solid #bbb; border-radius:5px; }
+  #loading { padding:40px; text-align:center; color:var(--mut); }
+  .err { color:var(--crimson); font-weight:600; }
+  footer { margin-top:28px; font-size:13px; color:var(--mut); }
+  footer a { color:var(--navy2); }
+  code { background:#f0f0f0; padding:1px 5px; border-radius:4px; font-size:12.5px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap" style="padding:0">
+    <div class="headflex">
+      <div>
+        <h1>2024 GOP Presidential Candidate Poll</h1>
+        <p>Archive of the 2024-cycle poll <span id="subDates"></span> <span id="headN"></span></p>
+      </div>
+      <a class="cyclebtn" href="index.html">2028 cycle →</a>
+    </div>
+  </div>
+</header>
+<div class="wrap">
+  <div id="loading">Loading poll data…</div>
+  <div id="app" style="display:none">
+    <div class="filters" id="filters">
+      <div><label>From date</label><input type="date" id="fFrom"></div>
+      <div><label>To date</label><input type="date" id="fTo"></div>
+      <div><label>State</label><select id="fState"><option value="">All states</option></select></div>
+      <div><label>Gender</label><select id="fGender"><option value="">All</option></select></div>
+      <div><label>Age</label><select id="fAge"><option value="">All ages</option></select></div>
+      <button id="fReset">Reset filters</button>
+      <div class="n"><span id="fN"></span> <small>respondents in view</small></div>
+    </div>
+
+    <div class="tabs">
+      <button data-tab="overview" class="active">Overview</button>
+      <button data-tab="crosstab">Cross-tab</button>
+      <button data-tab="irv">Instant runoff</button>
+      <button data-tab="candidate">Candidate detail</button>
+      <button data-tab="methods">Data &amp; methods</button>
+    </div>
+
+    <div class="panel active" id="panel-overview">
+      <div class="cards" id="statCards"></div>
+      <div class="grid2">
+        <div><h2 id="gopChartTitle">GOP first choice</h2>
+          <div class="seg" id="ovSeg"><button data-m="first" class="on">First choice</button><button data-m="top3">Top 3</button><button data-m="top5">Top 5</button></div>
+          <div class="chartbox"><canvas id="chFirst"></canvas></div>
+          <p class="note" id="gopChartNote"></p></div>
+        <div><h2>First-choice share by ideology band</h2><div class="chartbox"><canvas id="chIdeoCand"></canvas></div>
+          <p class="note">Each bar is 100% of that band's ballots that ranked anyone. Ideology is the 1–5 self-placement rescaled to 1–7 (see Data &amp; methods).</p></div>
+      </div>
+      <div class="grid2">
+        <div><h2>Ideology (1–7, rescaled)</h2><div class="chartbox"><canvas id="chIdeo"></canvas></div></div>
+        <div><h2>Respondents by state (top 10)</h2><div class="chartbox"><canvas id="chState"></canvas></div></div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-crosstab">
+      <h2>Cross-tab builder</h2>
+      <div class="row">
+        <div><label>Rows</label><select id="ctRow"></select></div>
+        <div><label>Columns</label><select id="ctCol"></select></div>
+        <div><label>Show</label><select id="ctMode">
+          <option value="pct">Row % (with counts)</option>
+          <option value="n">Counts only</option>
+        </select></div>
+      </div>
+      <div id="ctTable"></div>
+      <p class="note" id="ctNote"></p>
+      <h3 id="ctChartTitle">Overall share among ballots that ranked anyone</h3>
+      <div class="chartbox tall"><canvas id="chCt"></canvas></div>
+    </div>
+
+    <div class="panel" id="panel-irv">
+      <h2>Instant-runoff tabulation (GOP nomination)</h2>
+      <div id="irvOut"></div>
+      <p class="note">Ballots are counted from the ranked GOP lists in view. Each round, the candidate with the fewest votes is eliminated and their ballots transfer to the next ranked choice still standing. A candidate wins with strictly more than 50% of active (non-exhausted) ballots. The 2024 form's ranking matrix let respondents give the same rank to more than one candidate (65 ballots did); a ballot tied at its top remaining rank splits its vote equally among the tied candidates, so round totals can be fractional. Ties for elimination are broken by fewest first-round votes, then fewest first-choice marks, then alphabetically.</p>
+    </div>
+
+    <div class="panel" id="panel-candidate">
+      <h2>Candidate detail</h2>
+      <div class="row">
+        <div><label>Candidate</label><select id="cdSel"></select></div>
+      </div>
+      <div id="cdStats"></div>
+      <div class="grid2">
+        <div><h3>Rank distribution</h3><div class="chartbox"><canvas id="chCdRank"></canvas></div></div>
+        <div><h3>Support by ideology band</h3><div id="cdIdeo"></div></div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-methods">
+      <h2>Data &amp; methods</h2>
+      <div id="methodsBody"></div>
+    </div>
+
+    <footer>
+      Archive page — static data, no new responses. Data built <span id="buildDate">Dec 16, 2026</span>.
+      This 2024-cycle poll is reported separately from the <a href="index.html">2028-cycle dashboard</a>:
+      different candidates, different primary cycle, results never merged.
+    </footer>
+  </div>
+</div>
+<script>
+let R=[], G={candidates:[],rankings:[]}, META={};
+let charts={};
+const NAVY="#022553", NAVY2="#265289", CRIMSON="#9A1220";
+const PALETTE=["#022553","#265289","#9A1220","#c25e3a","#2a7f62","#7a5aa6","#b08d2e","#4a9db8","#6b6b6b","#d98cb3","#8fae3e","#e07b39","#3a3a3a","#5b8dc9","#a63a50"];
+const $=id=>document.getElementById(id);
+const fmt=n=>n.toLocaleString("en-US");
+const fmtV=v=>(Math.abs(v-Math.round(v))<1e-9? fmt(Math.round(v)) : v.toLocaleString("en-US",{maximumFractionDigits:1}));
+const pct=(a,b)=>b? (100*a/b).toFixed(1)+"%":"—";
+const DATA_V="20261216a"; // bump on every data publish so browsers fetch fresh files
+const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+function fmtDate(iso){ const [y,m,d]=iso.split("-").map(Number); return MONTHS[m-1]+" "+d+", "+y; }
+const IDEO_LABEL={1:"Very Liberal",2:"Liberal",3:"Somewhat Liberal",4:"Moderate",5:"Somewhat Conservative",6:"Conservative",7:"Very Conservative"};
+let ovMode="first";
+// Ballots in idx that ranked at least one candidate — the denominator for
+// every candidate % on this page (all 9 candidates were offered to all).
+function rankedIdx(idx){ return idx.filter(i=>R[i].gop_n_ranked>0); }
+function marks(idx, name, mode){
+  let n=0;
+  for(const i of idx){
+    if(mode==="first"){ if(R[i].gop_first_choices.includes(name)) n++; }
+    else if(mode==="top3"){ if(R[i].gop_top3.includes(name)) n++; }
+    else if(R[i].gop_top5.includes(name)) n++;
+  }
+  return n;
+}
+function ideoBand(r){
+  return r.ideology_1_7==null?"Not answered":r.ideology_1_7<=2?"Liberal (1–2)":r.ideology_1_7<=5?"Moderate (3–5)":"Conservative (6–7)";
+}
+
+function destroyChart(id){ if(charts[id]){ charts[id].destroy(); delete charts[id]; } }
+function barChart(id, labels, data, opts={}){
+  destroyChart(id);
+  const colors = labels.map((_,i)=>PALETTE[i%PALETTE.length]);
+  charts[id]=new Chart($(id),{type:"bar",
+    data:{labels, datasets:[{data, backgroundColor:opts.color||colors, borderWidth:0}]},
+    options:{indexAxis:opts.horizontal?"y":"x", responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false},
+        tooltip:{callbacks:{label:c=>opts.tip?opts.tip(c):" "+fmt(c.parsed.x??c.parsed.y)}}},
+      scales:{x:{ticks:{precision:0}}, y:{ticks:{precision:0, autoSkip:false}}}}});
+}
+function stackedChart(id, labels, datasets){
+  destroyChart(id);
+  charts[id]=new Chart($(id),{type:"bar",
+    data:{labels, datasets},
+    options:{indexAxis:"y", responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{position:"bottom", labels:{boxWidth:12, font:{size:11}}},
+        tooltip:{callbacks:{label:c=>" "+c.dataset.label+": "+c.parsed.x.toFixed(1)+"% ("+fmt(c.raw.n)+")"}}},
+      scales:{x:{stacked:true, max:100, ticks:{callback:v=>v+"%"}}, y:{stacked:true, ticks:{autoSkip:false}}}}});
+}
+
+function filteredIdx(){
+  const from=$("fFrom").value, to=$("fTo").value,
+        st=$("fState").value, g=$("fGender").value, a=$("fAge").value;
+  const out=[];
+  for(let i=0;i<R.length;i++){
+    const r=R[i];
+    if(from && r.submission_date<from) continue;
+    if(to && r.submission_date>to) continue;
+    if(st && r.state!==st) continue;
+    if(g && (r.gender||"")!==g) continue;
+    if(a && (r.age||"")!==a) continue;
+    out.push(i);
+  }
+  return out;
+}
+function countsOf(idx, get){
+  const m=new Map();
+  for(const i of idx){ const v=get(R[i]); if(v==null||v==="") continue; m.set(v,(m.get(v)||0)+1); }
+  return [...m.entries()].sort((a,b)=>b[1]-a[1]);
+}
+
+function renderOverview(idx){
+  const n=idx.length;
+  $("fN").textContent=fmt(n);
+  const rIdx=rankedIdx(idx);
+  const dates=idx.map(i=>R[i].submission_date).filter(Boolean).sort();
+  const stats=G.candidates.map(name=>({name, count:marks(rIdx,name,"first")})).sort((a,b)=>b.count-a.count);
+  const top=stats[0];
+  $("statCards").innerHTML=
+    `<div class="card"><div class="v">${fmt(n)}</div><div class="l">Respondents</div></div>`+
+    `<div class="card"><div class="v">${fmt(rIdx.length)}</div><div class="l">Ballots ranking a candidate</div></div>`+
+    `<div class="card"><div class="v">${dates.length?dates[0].slice(5):"—"}</div><div class="l">Earliest response</div></div>`+
+    `<div class="card"><div class="v">${dates.length?dates[dates.length-1].slice(5):"—"}</div><div class="l">Latest response</div></div>`+
+    `<div class="card"><div class="v">${top?top.name:"—"}</div><div class="l">Top first choice${top?` · ${pct(top.count,rIdx.length)} of ranked ballots`:""}</div></div>`;
+  const gopStats=G.candidates.map(name=>({name, count:marks(rIdx,name,ovMode)})).sort((a,b)=>b.count-a.count);
+  $("gopChartTitle").textContent=ovMode==="first"?"GOP first choice":ovMode==="top3"?"GOP top 3 (ranked 1st–3rd)":"GOP top 5 (ranked 1st–5th)";
+  $("gopChartNote").textContent="Each bar's % is of the "+fmt(rIdx.length)+" ballots in view that ranked at least one candidate. 65 ballots gave the same rank to more than one candidate, so first-choice shares sum slightly over 100% (see Data & methods).";
+  barChart("chFirst", gopStats.map(x=>x.name), gopStats.map(x=>x.count), {horizontal:true,
+    tip:c=>{ const s=gopStats[c.dataIndex]; return " "+fmt(s.count)+" ("+pct(s.count,rIdx.length)+" of "+fmt(rIdx.length)+" ranked ballots)"; }});
+  const bands=["Liberal (1–2)","Moderate (3–5)","Conservative (6–7)","Not answered"];
+  const bandMembers=bands.map(b=>rIdx.filter(i=>ideoBand(R[i])===b));
+  const datasets=G.candidates.map((name,ci)=>({
+    label:name, backgroundColor:PALETTE[ci%PALETTE.length],
+    data:bandMembers.map(m=>{ const v=marks(m,name,"first"); return {x:m.length?+(100*v/m.length).toFixed(1):0, n:v}; })
+  }));
+  stackedChart("chIdeoCand", bands.map((b,i)=>b+" ("+fmt(bandMembers[i].length)+")"), datasets);
+  const ideo=[1,2,3,4,5,6,7].map(v=>idx.filter(i=>R[i].ideology_1_7===v).length);
+  const ideoBlank=idx.filter(i=>R[i].ideology_1_7==null).length;
+  barChart("chIdeo", ["1","2","3","4","5","6","7","No answer"], [...ideo, ideoBlank], {color:NAVY2,
+    tip:c=>{ const i=c.dataIndex; const lab=i<7?(i+1)+" – "+IDEO_LABEL[i+1]:"No answer"; return " "+lab+": "+fmt(c.parsed.y); }});
+  const sc=countsOf(idx,r=>r.state_name||r.state).slice(0,10);
+  barChart("chState", sc.map(x=>x[0]), sc.map(x=>x[1]), {horizontal:true, color:CRIMSON});
+}
+
+const DIMS={
+  ideo:{label:"Ideology band", get:r=>ideoBand(r), order:["Liberal (1–2)","Moderate (3–5)","Conservative (6–7)","Not answered"]},
+  gender:{label:"Gender", get:r=>r.gender||"Not reported", order:["Female","Male","Not reported"]},
+  age:{label:"Age", get:r=>r.age||"Not reported", order:["18 - 24","25 - 34","35 - 44","45 - 54","55 - 64","65 - 74","75 or more","Not reported"]},
+  state:{label:"State", get:r=>r.state_name||"Not reported", order:[]},
+};
+const COLS={
+  first:{label:"First choice", mode:"first"},
+  top3:{label:"Top 3 (ranked 1st–3rd)", mode:"top3"},
+  top5:{label:"Top 5 (ranked 1st–5th)", mode:"top5"},
+};
+function renderCrosstab(idx){
+  const rk=$("ctRow").value, ck=$("ctCol").value, mode=$("ctMode").value;
+  const dim=DIMS[rk]||DIMS.ideo, col=COLS[ck]||COLS.first;
+  const rIdx=rankedIdx(idx);
+  const rows=new Map(), rowMembers=new Map();
+  for(const i of rIdx){
+    const rv=dim.get(R[i]);
+    if(!rowMembers.has(rv)) rowMembers.set(rv,[]);
+    rowMembers.get(rv).push(i);
+    if(!rows.has(rv)) rows.set(rv,new Map());
+    const vals=col.mode==="first"?R[i].gop_first_choices:col.mode==="top3"?R[i].gop_top3:R[i].gop_top5;
+    for(const cv of vals) rows.get(rv).set(cv,(rows.get(rv).get(cv)||0)+1);
+  }
+  const colVals=G.candidates.slice().sort((a,b)=>marks(rIdx,b,col.mode)-marks(rIdx,a,col.mode));
+  let rowVals=[...rows.keys()];
+  const ord=dim.order||[];
+  rowVals.sort((a,b)=>{
+    const ia=ord.indexOf(a), ib=ord.indexOf(b);
+    if(ia>=0&&ib>=0) return ia-ib;
+    if(ia>=0) return -1; if(ib>=0) return 1;
+    return (rowMembers.get(b)||[]).length-(rowMembers.get(a)||[]).length;
+  });
+  if(!rowVals.length){
+    $("ctTable").innerHTML="<p>No ranked ballots for this combination in the current view.</p>";
+    destroyChart("chCt"); $("ctNote").textContent=""; return;
+  }
+  let heatMax=0;
+  for(const rv of rowVals){
+    const m=rows.get(rv), den=rowMembers.get(rv).length;
+    for(const c of colVals){
+      const v=m.get(c)||0;
+      const disp=mode==="pct"?(den?100*v/den:0):v;
+      if(disp>heatMax) heatMax=disp;
+    }
+  }
+  const heatBg=disp=>disp>0&&heatMax>0?` style="background:rgba(38,82,137,${(0.04+0.30*disp/heatMax).toFixed(3)})"`:"";
+  let html="<table><tr><th>"+dim.label+" \\ "+col.label+"</th>"+
+    colVals.map(c=>"<th>"+c+"</th>").join("")+"<th>Ranked ballots</th></tr>";
+  for(const rv of rowVals){
+    const m=rows.get(rv), den=rowMembers.get(rv).length;
+    html+="<tr><td>"+rv+"</td>";
+    for(const c of colVals){
+      const v=m.get(c)||0;
+      const disp=mode==="pct"?(den?100*v/den:0):v;
+      html+="<td"+heatBg(disp)+">"+(mode==="pct"? pct(v,den)+" <span class='note'>("+fmt(v)+")</span>" : fmt(v))+"</td>";
+    }
+    html+="<td><b>"+fmt(den)+"</b></td></tr>";
+  }
+  html+="<tr class='total'><td>Total</td>"+colVals.map(c=>{
+    const tot=marks(rIdx,c,col.mode);
+    return "<td>"+fmt(tot)+" <span class='note'>("+pct(tot,rIdx.length)+")</span></td>";
+  }).join("")+"<td>"+fmt(rIdx.length)+"</td></tr></table>";
+  $("ctTable").innerHTML=html;
+  let note="Each % is of the ranked ballots in that row (all 9 candidates were offered to everyone).";
+  if(col.mode!=="first") note+=" A respondent can appear in several columns.";
+  else note+=" 65 ballots marked more than one 1st choice, so first-choice shares can sum slightly over 100%.";
+  note+=" Cells are shaded light-to-dark blue by the value shown.";
+  const excluded=idx.length-rIdx.length;
+  if(excluded) note+=" "+fmt(excluded)+" respondent(s) in view ranked no candidate and are excluded from this table.";
+  $("ctNote").textContent=note;
+  const totals=colVals.map(c=>({c, v:marks(rIdx,c,col.mode)}));
+  barChart("chCt", totals.map(x=>x.c), totals.map(x=>rIdx.length?+(100*x.v/rIdx.length).toFixed(1):0), {horizontal:true,
+    tip:c=>{ const t=totals[c.dataIndex]; return " "+fmt(t.v)+" ("+pct(t.v,rIdx.length)+" of "+fmt(rIdx.length)+" ranked ballots)"; }});
+}
+
+function runIRV(idx){
+  // Ballot = list of [rank, candIdx]. A ballot counts for its lowest-ranked
+  // still-active candidate(s); ties at that rank split the vote equally.
+  const ballots=[];
+  for(const i of idx){
+    const b=(G.rankings[i]||[]).map(e=>[e[1],e[0]]);
+    if(b.length) ballots.push(b);
+  }
+  const firstMarks=new Map();
+  ballots.forEach(b=>{
+    const minR=Math.min(...b.map(x=>x[0]));
+    b.filter(x=>x[0]===minR).forEach(x=>firstMarks.set(x[1],(firstMarks.get(x[1])||0)+1));
+  });
+  const alive=new Set(ballots.flatMap(b=>b.map(x=>x[1])));
+  const rounds=[];
+  let winner=null, firstRound=null;
+  while(alive.size>1){
+    const tally=new Map([...alive].map(c=>[c,0]));
+    let active=0, exhausted=0;
+    for(const b of ballots){
+      const aliveEntries=b.filter(x=>alive.has(x[1]));
+      if(!aliveEntries.length){ exhausted++; continue; }
+      const minR=Math.min(...aliveEntries.map(x=>x[0]));
+      const tied=aliveEntries.filter(x=>x[0]===minR);
+      tied.forEach(x=>tally.set(x[1],tally.get(x[1])+1/tied.length));
+      active++;
+    }
+    const sorted=[...tally.entries()].sort((a,b)=>b[1]-a[1]);
+    rounds.push({tally:new Map(sorted), active, exhausted});
+    if(!firstRound) firstRound=new Map(sorted);
+    if(sorted[0][1]>active/2){ winner=sorted[0][0]; break; }
+    const elim=[...tally.entries()].sort((a,b)=>
+      (a[1]-b[1]) || ((firstRound.get(a[0])||0)-(firstRound.get(b[0])||0)) ||
+      ((firstMarks.get(a[0])||0)-(firstMarks.get(b[0])||0)) ||
+      (G.candidates[b[0]].localeCompare(G.candidates[a[0]])))[0][0];
+    alive.delete(elim);
+  }
+  if(!winner && alive.size===1) winner=[...alive][0];
+  return {rounds, winner, ballots:ballots.length};
+}
+function renderIRV(idx){
+  const {rounds, winner, ballots}=runIRV(idx);
+  if(!rounds.length){
+    $("irvOut").innerHTML="<p>No ranked GOP ballots in the current view.</p>"; return;
+  }
+  const cands=[...new Set(rounds.flatMap(r=>[...r.tally.keys()]))];
+  let html="";
+  if(winner!=null) html+=`<div class="winner"><b>Winner: ${G.candidates[winner]}</b> — ${fmt(ballots)} ballots in view.</div>`;
+  else html+=`<div class="winner">No winner — ${fmt(ballots)} ballots in view.</div>`;
+  html+="<table><tr><th>Candidate</th>"+rounds.map((_,i)=>"<th>Round "+(i+1)+"</th>").join("")+"</tr>";
+  const elimOrder=[];
+  rounds.forEach((r,ri)=>{
+    const prev=ri?rounds[ri-1].tally:new Map(cands.map(c=>[c,0]));
+    for(const c of prev.keys()) if(!r.tally.has(c)) elimOrder.push(c);
+  });
+  const order=[...(winner!=null?[winner]:[]), ...elimOrder.reverse(), ...cands.filter(c=>c!==winner&&!elimOrder.includes(c))];
+  for(const c of order){
+    html+="<tr><td>"+G.candidates[c]+(c===winner?" ★":"")+"</td>";
+    rounds.forEach(r=>{
+      const v=r.tally.get(c);
+      html+="<td>"+(v===undefined?"—":fmtV(v)+" <span class='note'>("+pct(v,r.active)+")</span>")+"</td>";
+    });
+    html+="</tr>";
+  }
+  html+="<tr class='total'><td>Active ballots</td>"+rounds.map(r=>"<td>"+fmt(r.active)+"</td>").join("")+"</tr>";
+  html+="<tr><td>Exhausted</td>"+rounds.map(r=>"<td>"+fmt(r.exhausted)+"</td>").join("")+"</tr></table>";
+  $("irvOut").innerHTML=html;
+}
+
+function renderCandidate(idx){
+  const ci=+($("cdSel").value||0);
+  const name=G.candidates[ci];
+  const rIdx=rankedIdx(idx);
+  let ranked=0, first=0, top3=0, top5=0, rankSum=0;
+  const dist=new Map();
+  for(const i of idx){
+    const e=(G.rankings[i]||[]).find(x=>x[0]===ci);
+    if(!e) continue;
+    ranked++; rankSum+=e[1];
+    dist.set(e[1],(dist.get(e[1])||0)+1);
+    if(e[1]===1) first++;
+    if(e[2]===1) top3++;
+    if(e[3]===1) top5++;
+  }
+  $("cdStats").innerHTML=`<div class="cards">
+    <div class="card"><div class="v">${fmt(ranked)}</div><div class="l">Ranked ${name} (of ${fmt(rIdx.length)} ranked ballots in view)</div></div>
+    <div class="card"><div class="v">${pct(first,rIdx.length)}</div><div class="l">First-choice share of ranked ballots</div></div>
+    <div class="card"><div class="v">${pct(top3,rIdx.length)}</div><div class="l">Top-3 share of ranked ballots</div></div>
+    <div class="card"><div class="v">${pct(top5,rIdx.length)}</div><div class="l">Top-5 share of ranked ballots</div></div>
+    <div class="card"><div class="v">${ranked?(rankSum/ranked).toFixed(2):"—"}</div><div class="l">Mean rank among rankers</div></div></div>
+    <p class="note">All 9 candidates were on every ballot, so shares are measured over the ballots in view that ranked anyone.</p>`;
+  const maxRank=Math.max(0,...dist.keys());
+  const labels=[], data=[];
+  for(let r=1;r<=maxRank;r++){ labels.push("Rank "+r); data.push(dist.get(r)||0); }
+  barChart("chCdRank", labels, data, {color:NAVY2});
+  const bands=["Liberal (1–2)","Moderate (3–5)","Conservative (6–7)","Not answered"];
+  let html="<table><tr><th>Ideology band</th><th>First-choice share</th><th>Top-3 share</th><th>Ranked ballots</th></tr>";
+  for(const b of bands){
+    const members=rIdx.filter(i=>ideoBand(R[i])===b);
+    html+=`<tr><td>${b}</td><td>${pct(marks(members,name,"first"),members.length)}</td><td>${pct(marks(members,name,"top3"),members.length)}</td><td>${fmt(members.length)}</td></tr>`;
+  }
+  html+="</table>";
+  $("cdIdeo").innerHTML=html;
+}
+
+function renderMethods(){
+  $("methodsBody").innerHTML=`
+  <h3>About this poll</h3>
+  <p>The <b>2024 GOP Presidential Candidate Poll</b> (JotForm) ran <b>August 17 – September 18, 2023</b> and collected <b>736 responses</b>. It asked five things: gender, age, state of voter registration, political views on a 1–5 scale, and a Top-5 ranking of nine GOP presidential candidates (Donald Trump, Ron DeSantis, Nikki Haley, Vivek Ramaswamy, Chris Christie, Glenn Youngkin, Tim Scott, Mike Pence, Doug Burgum). This page is an archive: the data is static and no new responses are being collected. The 2024 results are reported separately from the 2028-cycle dashboard — different candidates, different primary cycle — and are never merged into it.</p>
+  <h3>About the sample</h3>
+  <p>Respondents came from opt-in internet responses to a JotForm survey shared online. This was <b>not a scientific sample</b>: respondents self-selected, there was no probability sampling, and results are not weighted to any population. Two skews are worth knowing: 597 of 736 respondents (81%) arrived via <b>60plus.org</b> (the 60 Plus Association), and the sample leans older (43% are 65 or older) and Michigan-heavy (213 respondents, 29%; Utah is second at 86). Treat the numbers as a read on the people who chose to respond, not as representative of any electorate.</p>
+  <h3>Recoding notes</h3>
+  <ul>
+    <li><b>Duplicate ranks.</b> The form's ranking matrix let a respondent give the same rank to more than one candidate, and 65 of 736 ballots (8.8%) did — producing 757 first-choice marks across the 732 ballots that ranked anyone. Counts on this page show marks as marked; percentages are of ballots that ranked at least one candidate, so first-choice shares sum slightly over 100%. In the instant runoff, a ballot tied at its top remaining rank splits its vote equally among the tied candidates.</li>
+    <li><b>Blank ballots.</b> 4 respondents ranked no candidate. They count in respondent totals but are excluded from candidate denominators.</li>
+    <li><b>Ideology.</b> The form used a 1–5 scale (1 Very Liberal, 5 Very Conservative). For comparability with the 2028 dashboard it is rescaled to 1–7 (1→1, 2→2, 3→4, 4→6, 5→7), with labels 1 Very Liberal, 2 Liberal, 3 Somewhat Liberal, 4 Moderate, 5 Somewhat Conservative, 6 Conservative, 7 Very Conservative. Hover any ideology bar for its label. 27 respondents skipped the question.</li>
+    <li><b>Top 3 / Top 5.</b> Every ranking row carries <code>top3</code> and <code>top5</code> flags (rank 1–3 / 1–5), reported as their own measures alongside first choice. The form asked for a Top 5, so Top 5 is the full ranked set for most ballots.</li>
+    <li><b>No tribe coding.</b> The 2024 form asked no policy-priority questions, so the tribe model used on the 2028 dashboard cannot be applied here. Cross-tabs by ideology band, gender, age, and state take its place.</li>
+    <li><b>Missing demographics.</b> 169 respondents left gender blank (4 more answered “N/A”) and 24 left age blank; they appear as “Not reported” in cross-tabs and drop out when a gender or age filter is set.</li>
+    <li><b>Privacy.</b> This dashboard contains no names, emails, or IP addresses — only opaque submission IDs, states, and demographic bands.</li>
+  </ul>`;
+}
+
+function renderAll(){
+  const idx=filteredIdx();
+  for(const fn of [renderOverview,renderCrosstab,renderIRV,renderCandidate]){
+    try{ fn(idx); }catch(e){ console.error("render failed:",fn.name,e); }
+  }
+}
+function fillSelect(el, values, labelFn, includeAll){
+  const all=(includeAll===false)?"":'<option value="">'+(el.dataset.all||"All")+"</option>";
+  el.innerHTML=all+values.map(v=>`<option value="${v}">${labelFn?labelFn(v):v}</option>`).join("");
+}
+async function init(){
+  try{
+    const [r,g,m]=await Promise.all([
+      fetch("data/2024_respondents.json?v="+DATA_V).then(x=>x.json()),
+      fetch("data/2024_gop_rankings.json?v="+DATA_V).then(x=>x.json()),
+      fetch("data/2024_meta.json?v="+DATA_V).then(x=>x.json())]);
+    R=r; G=g; META=m;
+  }catch(e){
+    $("loading").innerHTML='<p class="err">Could not load the poll data files.</p><p>If you opened this file directly from disk, serve it over HTTP instead (GitHub Pages works) — browsers block data fetches from file:// pages.</p>';
+    return;
+  }
+  const dates=R.map(x=>x.submission_date).filter(Boolean).sort();
+  $("subDates").textContent=dates.length?("· "+fmtDate(dates[0])+" – "+fmtDate(dates[dates.length-1])):"";
+  $("headN").textContent="· "+fmt(R.length)+" respondents";
+  $("buildDate").textContent=META.generated?fmtDate(META.generated):"Dec 16, 2026";
+  $("fFrom").min=dates[0]; $("fFrom").max=dates[dates.length-1];
+  $("fTo").min=dates[0]; $("fTo").max=dates[dates.length-1];
+  fillSelect($("fState"), [...new Set(R.map(x=>x.state).filter(Boolean))].sort());
+  fillSelect($("fGender"), [...new Set(R.map(x=>x.gender).filter(Boolean))].sort());
+  fillSelect($("fAge"), [...new Set(R.map(x=>x.age).filter(Boolean))].sort());
+  fillSelect($("ctRow"), Object.keys(DIMS), k=>DIMS[k].label, false);
+  fillSelect($("ctCol"), Object.keys(COLS), k=>COLS[k].label, false);
+  $("ctRow").value="ideo"; $("ctCol").value="first";
+  $("cdSel").innerHTML=G.candidates.map((c,i)=>`<option value="${i}">${c}</option>`).join("");
+  $("cdSel").value=0;
+  ["fFrom","fTo","fState","fGender","fAge"].forEach(id=>$(id).addEventListener("change",renderAll));
+  ["ctRow","ctCol","ctMode"].forEach(id=>$(id).addEventListener("change",()=>renderCrosstab(filteredIdx())));
+  document.querySelectorAll("#ovSeg button").forEach(b=>b.addEventListener("click",()=>{
+    ovMode=b.dataset.m;
+    document.querySelectorAll("#ovSeg button").forEach(x=>x.classList.toggle("on",x===b));
+    renderOverview(filteredIdx());
+  }));
+  $("cdSel").addEventListener("change",()=>renderCandidate(filteredIdx()));
+  $("fReset").addEventListener("click",()=>{
+    ["fState","fGender","fAge"].forEach(id=>$(id).value="");
+    $("fFrom").value=""; $("fTo").value=""; renderAll();
+  });
+  document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{
+    document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active"); $("panel-"+b.dataset.tab).classList.add("active");
+  }));
+  renderMethods();
+  $("loading").style.display="none";
+  $("app").style.display="block";
+  renderAll();
+}
+init();
+</script>
+</body>
+</html>
